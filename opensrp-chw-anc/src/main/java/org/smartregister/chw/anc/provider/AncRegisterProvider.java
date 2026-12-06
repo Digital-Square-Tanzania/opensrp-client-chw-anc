@@ -79,22 +79,9 @@ public class AncRegisterProvider implements RecyclerViewProvider<AncRegisterProv
         viewHolder.patientName.setText(patientName);
         viewHolder.villageTown.setText(Utils.getValue(pc.getColumnmaps(), DBConstants.KEY.VILLAGE_TOWN, true));
 
-        // calculate LMP
         String dobString = Utils.getValue(pc.getColumnmaps(), DBConstants.KEY.DOB, false);
         String lmpString = Utils.getValue(pc.getColumnmaps(), DBConstants.KEY.LAST_MENSTRUAL_PERIOD, false);
-        if (StringUtils.isNotBlank(dobString) && StringUtils.isNotBlank(lmpString)) {
-            int age = Years.yearsBetween(new DateTime(dobString), new DateTime()).getYears();
-
-            String dates = MessageFormat.format("{0}: {1}, {2}: {3} {4}",
-                    context.getString(R.string.age),
-                    age,
-                    context.getString(R.string.gestation_age_initial),
-                    NCUtils.gestationAgeString(lmpString, context, false),
-                    context.getString(R.string.weeks)
-            );
-
-            viewHolder.patientAge.setText(dates);
-        }
+        viewHolder.patientAge.setText(formatPatientAge(dobString, lmpString));
 
         // add patient listener
         viewHolder.patientColumn.setOnClickListener(onClickListener);
@@ -120,6 +107,33 @@ public class AncRegisterProvider implements RecyclerViewProvider<AncRegisterProv
                 viewHolder.dueButton.performClick();
             }
         });
+    }
+
+    private String formatPatientAge(String dob, String lmp) {
+        if (StringUtils.isBlank(dob)) {
+            return "";
+        }
+
+        DateTime birthDate;
+        try {
+            birthDate = new DateTime(dob);
+        } catch (IllegalArgumentException e) {
+            return "";
+        }
+        int age = Years.yearsBetween(birthDate, new DateTime()).getYears();
+        String ageText = MessageFormat.format("{0}: {1}", context.getString(R.string.age), age);
+        if (StringUtils.isBlank(lmp)) {
+            return ageText;
+        }
+
+        String gestationWeeks;
+        try {
+            gestationWeeks = NCUtils.gestationAgeString(lmp, context, false);
+        } catch (IllegalArgumentException e) {
+            return ageText;
+        }
+        return MessageFormat.format("{0}, {1}: {2} {3}", ageText,
+                context.getString(R.string.gestation_age_initial), gestationWeeks, context.getString(R.string.weeks));
     }
 
     private void populateLastColumn(CommonPersonObjectClient pc, RegisterViewHolder viewHolder) {
